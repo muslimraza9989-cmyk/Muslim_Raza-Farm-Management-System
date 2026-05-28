@@ -1,0 +1,322 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgroManage</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+</head>
+<body class="bg-slate-50 text-slate-800 font-sans min-h-screen">
+
+    <div class="bg-slate-900 text-white px-6 py-2.5 text-xs flex justify-between items-center border-b border-slate-800">
+        <div class="flex items-center gap-2">
+            <span class="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+            <span>Database Node: Active</span>
+        </div>
+        <div class="flex items-center gap-3">
+            <span class="text-slate-400">Current Session:</span>
+            <select id="roleSelector" onchange="switchRole()" class="bg-slate-800 text-white font-bold px-2 py-1 rounded border border-slate-700 focus:outline-none cursor-pointer">
+                <option value="admin">🔒 Administrator (Full CRUD Access)</option>
+                <option value="farmer">🚜 Field Farmer (Restricted Read/Update)</option>
+            </select>
+        </div>
+    </div>
+
+    <nav class="bg-emerald-800 text-white px-6 py-4 shadow-sm flex justify-between items-center">
+        <div>
+            <h1 class="text-xl font-bold tracking-wide">🌾 AgroManage Enterprise</h1>
+            <p class="text-emerald-200 text-xs mt-0.5">Relational Asset & Equipment Segregation System</p>
+        </div>
+        <div id="roleBadge" class="bg-emerald-900 text-xs font-bold px-3 py-1 rounded-md border border-emerald-600 uppercase tracking-wider">
+            Admin Mode
+        </div>
+    </nav>
+
+    <main class="max-w-7xl mx-auto p-4 md:p-8 grid grid-cols-1 xl:grid-cols-4 gap-8">
+        
+        <section id="adminFormPanel" class="xl:col-span-1 bg-white p-5 rounded-xl shadow-xs border border-slate-100 h-fit">
+            <h2 id="formTitle" class="text-base font-bold text-slate-900 mb-4 border-b border-slate-100 pb-2">Record System Transaction</h2>
+            
+            <form id="systemCrudForm" class="space-y-4">
+                <input type="hidden" id="entryIndex">
+                
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Item Title / Label</label>
+                    <input type="text" id="itemName" required placeholder="e.g., Basmati Rice Fields, Combine Harvester" class="w-full p-2 border border-slate-200 rounded-lg focus:ring-2 focus:ring-emerald-500 text-sm focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Data Model Classification</label>
+                    <select id="itemDataType" class="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white">
+                        <option value="asset">Biological Asset (Crops/Livestock)</option>
+                        <option value="equipment">Industrial Equipment (Machinery/Tools)</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Volumetric Capacity / Quantity</label>
+                    <input type="number" id="itemQty" required min="1" placeholder="e.g., 40" class="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Operational State</label>
+                    <select id="itemStatus" class="w-full p-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-emerald-500 focus:outline-none bg-white">
+                        <option value="Optimal / Active">Optimal / Active</option>
+                        <option value="Pending Harvest">Pending Harvest</option>
+                        <option value="Under Maintenance">Under Maintenance</option>
+                        <option value="Health Review Needed">Health Review Needed</option>
+                        <option value="Ready for Field">Ready for Field</option>
+                    </select>
+                </div>
+
+                <div class="pt-2 flex gap-2">
+                    <button type="submit" id="submitBtn" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm py-2 rounded-lg transition shadow-xs cursor-pointer">
+                        Commit Record
+                    </button>
+                    <button type="button" id="cancelBtn" onclick="resetFormState()" class="hidden bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm py-2 px-3 rounded-lg transition cursor-pointer">
+                        Cancel
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <section id="tableDisplayArea" class="xl:col-span-3 space-y-8">
+            
+            <div id="farmerNotice" class="hidden bg-amber-50 border border-amber-200 text-amber-800 p-4 rounded-xl text-xs flex items-start gap-2.5">
+                <span>⚠️</span>
+                <div>
+                    <strong class="font-bold">Farmer Session Active:</strong> Creation and deletion models are locked. You are authorized to track items and alter 'Operational States' based on logical field evaluations.
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">🌱 Agricultural Assets <span class="text-xs font-normal text-slate-400">(Crops & Livestock)</span></h2>
+                    <span id="assetCount" class="bg-emerald-50 text-emerald-700 text-xs font-bold px-2.5 py-0.5 rounded-full border border-emerald-200">0 Items</span>
+                </div>
+                <div class="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-100">
+                            <tr>
+                                <th class="p-3">Asset Description</th>
+                                <th class="p-3">Quantity</th>
+                                <th class="p-3">Status State</th>
+                                <th class="p-3 text-right">Access Matrix</th>
+                            </tr>
+                        </thead>
+                        <tbody id="assetTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <div class="flex justify-between items-center">
+                    <h2 class="text-base font-bold text-slate-900 flex items-center gap-1.5">🚜 Machinery & Equipment <span class="text-xs font-normal text-slate-400">(Tools & Assets)</span></h2>
+                    <span id="equipmentCount" class="bg-blue-50 text-blue-700 text-xs font-bold px-2.5 py-0.5 rounded-full border border-blue-200">0 Items</span>
+                </div>
+                <div class="bg-white rounded-xl shadow-xs border border-slate-100 overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-slate-50 text-slate-500 text-xs font-semibold uppercase tracking-wider border-b border-slate-100">
+                            <tr>
+                                <th class="p-3">Equipment Inventory</th>
+                                <th class="p-3">Units Active</th>
+                                <th class="p-3">Maintenance Status</th>
+                                <th class="p-3 text-right">Access Matrix</th>
+                            </tr>
+                        </thead>
+                        <tbody id="equipmentTableBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        let currentRole = "admin";
+        
+        // Logical default seed states
+        const initialSeedData = [
+            { name: "Vehari Organic Cotton Crop", type: "asset", qty: 45, status: "Pending Harvest" },
+            { name: "Sahiwal Breed Dairy Cattle", type: "asset", qty: 18, status: "Optimal / Active" },
+            { name: "Heavy Duty Tube-Well Engine", type: "equipment", qty: 3, status: "Under Maintenance" },
+            { name: "Laser Land Leveler Unit", type: "equipment", qty: 1, status: "Optimal / Active" }
+        ];
+
+        let localDatabase = JSON.parse(localStorage.getItem('segregatedFarmData')) || initialSeedData;
+
+        const assetBody = document.getElementById('assetTableBody');
+        const equipmentBody = document.getElementById('equipmentTableBody');
+        const assetCountLabel = document.getElementById('assetCount');
+        const equipmentCountLabel = document.getElementById('equipmentCount');
+        const adminFormPanel = document.getElementById('adminFormPanel');
+        const tableDisplayArea = document.getElementById('tableDisplayArea');
+        const farmerNotice = document.getElementById('farmerNotice');
+        const roleBadge = document.getElementById('roleBadge');
+        const systemCrudForm = document.getElementById('systemCrudForm');
+
+        function renderDatabase() {
+            assetBody.innerHTML = '';
+            equipmentBody.innerHTML = '';
+            
+            let assetCount = 0;
+            let equipmentCount = 0;
+
+            localDatabase.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50/80 transition text-slate-700";
+                
+                // Color configuration mapping based on exact states
+                let statusBadgeColor = "bg-emerald-50 text-emerald-700 border-emerald-100";
+                if (item.status === "Pending Harvest" || item.status === "Ready for Field") {
+                    statusBadgeColor = "bg-amber-50 text-amber-700 border-amber-100";
+                }
+                if (item.status === "Under Maintenance" || item.status === "Health Review Needed") {
+                    statusBadgeColor = "bg-rose-50 text-rose-700 border-rose-100";
+                }
+
+                let actionTemplate = '';
+                if (currentRole === "admin") {
+                    actionTemplate = `
+                        <button onclick="editEntry(${index})" class="text-xs font-bold text-emerald-600 hover:text-emerald-800 cursor-pointer hover:underline">Edit</button>
+                        <span class="text-slate-300 text-xs">|</span>
+                        <button onclick="deleteEntry(${index})" class="text-xs font-bold text-rose-500 hover:text-rose-700 cursor-pointer hover:underline">Delete</button>
+                    `;
+                } else {
+                    actionTemplate = `
+                        <button onclick="quickUpdateStatus(${index})" class="text-xs font-semibold text-amber-600 hover:text-amber-800 cursor-pointer hover:underline">⚡ Update Status</button>
+                    `;
+                }
+
+                tr.innerHTML = `
+                    <td class="p-3 font-medium text-slate-900">${item.name}</td>
+                    <td class="p-3 font-mono text-xs font-bold">${item.qty}</td>
+                    <td class="p-3">
+                        <span class="px-2 py-0.5 text-xs font-medium border rounded-full ${statusBadgeColor}">${item.status}</span>
+                    </td>
+                    <td class="p-3 text-right space-x-1.5 whitespace-nowrap">${actionTemplate}</td>
+                `;
+
+                if (item.type === "asset") {
+                    assetBody.appendChild(tr);
+                    assetCount++;
+                } else {
+                    equipmentBody.appendChild(tr);
+                    equipmentCount++;
+                }
+            });
+
+            assetCountLabel.textContent = `${assetCount} Items`;
+            equipmentCountLabel.textContent = `${equipmentCount} Units`;
+            
+            if (assetCount === 0) assetBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-slate-400 bg-slate-50/50">No biological assets declared in registry.</td></tr>`;
+            if (equipmentCount === 0) equipmentBody.innerHTML = `<tr><td colspan="4" class="p-4 text-center text-xs text-slate-400 bg-slate-50/50">No specialized machinery records in data schema.</td></tr>`;
+        }
+
+        function switchRole() {
+            currentRole = document.getElementById('roleSelector').value;
+            resetFormState();
+
+            if (currentRole === "admin") {
+                adminFormPanel.classList.remove('hidden');
+                tableDisplayArea.className = "xl:col-span-3 space-y-8";
+                farmerNotice.classList.add('hidden');
+                roleBadge.className = "bg-emerald-900 text-xs font-bold px-3 py-1 rounded-md border border-emerald-600 uppercase tracking-wider";
+                roleBadge.textContent = "Admin Mode";
+            } else {
+                adminFormPanel.classList.add('hidden');
+                tableDisplayArea.className = "xl:col-span-4 space-y-8";
+                farmerNotice.classList.remove('hidden');
+                roleBadge.className = "bg-amber-900 text-xs font-bold px-3 py-1 rounded-md border border-amber-600 uppercase tracking-wider";
+                roleBadge.textContent = "Farmer Mode";
+            }
+            renderDatabase();
+        }
+
+        systemCrudForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (currentRole !== "admin") return;
+
+            const entryData = {
+                name: document.getElementById('itemName').value,
+                type: document.getElementById('itemDataType').value,
+                qty: parseInt(document.getElementById('itemQty').value),
+                status: document.getElementById('itemStatus').value
+            };
+
+            const indexVal = document.getElementById('entryIndex').value;
+
+            if (indexVal === "") {
+                localDatabase.push(entryData);
+            } else {
+                localDatabase[parseInt(indexVal)] = entryData;
+            }
+
+            saveAndSync();
+            resetFormState();
+            renderDatabase();
+        });
+
+        function editEntry(index) {
+            if (currentRole !== "admin") return;
+            const record = localDatabase[index];
+            
+            document.getElementById('entryIndex').value = index;
+            document.getElementById('itemName').value = record.name;
+            document.getElementById('itemDataType').value = record.type;
+            document.getElementById('itemQty').value = record.qty;
+            document.getElementById('itemStatus').value = record.status;
+
+            document.getElementById('formTitle').textContent = "Modify Core Record";
+            document.getElementById('submitBtn').textContent = "Update Row Entry";
+            document.getElementById('cancelBtn').classList.remove('hidden');
+        }
+
+        // Context-Aware Status Switcher Logic
+        function quickUpdateStatus(index) {
+            const item = localDatabase[index];
+            let statusFlow = [];
+            
+            // Branch workflows based on item type classification
+            if (item.type === "asset") {
+                statusFlow = ["Optimal / Active", "Pending Harvest", "Health Review Needed"];
+            } else {
+                statusFlow = ["Optimal / Active", "Under Maintenance", "Ready for Field"];
+            }
+            
+            let currentIdx = statusFlow.indexOf(item.status);
+            if (currentIdx === -1) currentIdx = 0; // Fallback route
+            
+            let nextIdx = (currentIdx + 1) % statusFlow.length;
+            localDatabase[index].status = statusFlow[nextIdx];
+            
+            saveAndSync();
+            renderDatabase();
+        }
+
+        function deleteEntry(index) {
+            if (currentRole !== "admin") return;
+            if (confirm("Confirm permanent removal of targeted element row from database collection?")) {
+                localDatabase.splice(index, 1);
+                saveAndSync();
+                renderDatabase();
+                resetFormState();
+            }
+        }
+
+        function resetFormState() {
+            systemCrudForm.reset();
+            document.getElementById('entryIndex').value = "";
+            document.getElementById('formTitle').textContent = "Record System Transaction";
+            document.getElementById('submitBtn').textContent = "Commit Record";
+            document.getElementById('cancelBtn').classList.add('hidden');
+        }
+
+        function saveAndSync() {
+            localStorage.setItem('segregatedFarmData', JSON.stringify(localDatabase));
+        }
+
+        renderDatabase();
+    </script>
+</body>
+</html>
